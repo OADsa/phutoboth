@@ -1,0 +1,53 @@
+/* ---------- Compact studio: tabbed controls, shorter page ---------- */
+.studio-section{padding:64px 0 72px;overflow:clip}
+.controls{display:flex;flex-direction:column}
+.controls>*{flex:0 0 auto}
+.controls>.capture-tools{margin-bottom:16px}
+.controls .control-group{padding-bottom:14px;margin-bottom:14px}
+.controls[data-tab="photos"]>[data-tab-panel]:not([data-tab-panel="photos"]),
+.controls[data-tab="style"]>[data-tab-panel]:not([data-tab-panel="style"]),
+.controls[data-tab="stickers"]>[data-tab-panel]:not([data-tab-panel="stickers"]),
+.controls[data-tab="share"]>[data-tab-panel]:not([data-tab-panel="share"]){display:none}
+
+.tabbar{order:-1;position:sticky;top:0;z-index:5;display:flex;gap:2px;margin:0 0 16px;background:var(--dark);border-bottom:1px solid rgba(239,238,232,.2);overflow-x:auto;scrollbar-width:none}
+.tabbar::-webkit-scrollbar{display:none}
+.tab-button{appearance:none;flex:0 0 auto;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 12px;color:#a6a49b;font:11px var(--mono);letter-spacing:.04em;cursor:pointer}
+.tab-button:hover{color:#efeee8}
+.tab-button[aria-selected="true"]{color:#efeee8;border-bottom-color:var(--accent)}
+.tab-button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.tab-button[data-alert]::after{content:"";display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:var(--accent);vertical-align:middle}
+
+.controls-dock{order:999;margin-top:auto;padding-top:12px;background:var(--dark);border-top:1px solid rgba(239,238,232,.2)}
+.controls-dock .control-actions{margin-top:0;gap:12px}
+.controls-dock .secondary-actions{margin-top:10px}
+.controls-dock .control-hint{margin:8px 0 0}
+.controls-dock .tab-sync{margin:0 0 8px}
+
+.recover-fold{margin-top:12px;border-top:1px solid rgba(239,238,232,.15);padding-top:8px}
+.recover-fold summary{cursor:pointer;color:#a6a49b;font:10px var(--mono);letter-spacing:.04em;padding:4px 0}
+.recover-fold summary:hover{color:#efeee8}
+.recover-fold[open] summary{margin-bottom:6px}
+
+.emoji-grid{max-height:150px}
+
+@media(min-width:901px){
+  .studio-wrap{grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(310px,.95fr);align-items:start;gap:40px}
+  .studio-heading{padding-top:8px}
+  .controls{max-height:calc(100vh - 48px);overflow-y:auto;padding:0 6px 0 27px;scrollbar-width:thin;scrollbar-color:rgba(239,238,232,.3) transparent}
+  .controls-dock{position:sticky;bottom:0;padding-bottom:2px}
+}
+@media(min-width:901px) and (min-height:700px){
+  .studio-preview-area,.controls,.studio-heading{position:sticky;top:24px;align-self:start}
+}
+@media(max-width:900px){
+  .controls{max-height:none;overflow:visible}
+  .tabbar{top:0}
+}
+@media print{.tabbar,.controls-dock{display:none}}
+
+#sticker-upload{position:absolute;opacity:0;width:1px;height:1px;overflow:hidden}
+.controls[data-tab="share"] .tab-sync{display:none}
+
+/* Fixes that must not depend on an older styles.css */
+.emoji-search{width:100%;border:1px solid rgba(239,238,232,.35);background:rgba(0,0,0,.16);color:#efeee8;padding:10px;font:11px var(--mono);outline:0}
+.emoji-search:focus{border-color:var(--accent)}
