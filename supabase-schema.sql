@@ -251,7 +251,7 @@ begin
  return expired;
 end; $$;
 
-alter table storage.objects enable row level security;
+-- Supabase Storage owns storage.objects and enables RLS itself; do not alter that managed table here.
 drop policy if exists "members can read room photos" on storage.objects;
 create policy "members can read room photos" on storage.objects for select using (bucket_id='strip-photos' and public.is_room_member_path(name));
 drop policy if exists "members can upload room photos" on storage.objects;
@@ -302,6 +302,7 @@ grant execute on function public.cleanup_expired_rooms() to service_role;
 grant execute on function public.is_room_member(uuid) to authenticated;
 grant execute on function public.is_room_member_path(text) to authenticated;
 grant execute on function public.room_photo_count(text) to authenticated;
+grant select on table public.strip_settings, public.strip_frames, public.strip_stickers, public.room_members, public.frame_reactions to authenticated;
 
 -- Do not schedule cleanup_expired_rooms directly with pg_cron. The cleanup
 -- Edge Function must remove orphaned Storage objects before calling it.
