@@ -103,7 +103,7 @@ returns boolean language sql stable security definer set search_path=public as $
 $$;
 create or replace function public.request_ip_hash()
 returns text language sql stable as $$
- select encode(digest(coalesce((current_setting('request.headers',true)::json->>'x-forwarded-for'),'unknown'),'sha256'),'hex');
+ select encode(extensions.digest(coalesce((current_setting('request.headers',true)::json->>'x-forwarded-for'),'unknown'),'sha256'),'hex');
 $$;
 create or replace function public.is_room_member_path(path text)
 returns boolean language sql stable security definer set search_path=public as $$
@@ -139,18 +139,18 @@ create policy "members can read reactions" on public.frame_reactions for select 
 
 create or replace function public.create_room(p_display_name text default 'Me')
 returns jsonb language plpgsql security definer set search_path=public as $$
-declare code text:=''; phrase text:=lower(substr(encode(gen_random_bytes(16),'hex'),1,20)); alphabet text:='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; i integer; idx integer; r public.rooms;
+declare code text:=''; phrase text:=lower(substr(encode(extensions.gen_random_bytes(16),'hex'),1,20)); alphabet text:='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; i integer; idx integer; r public.rooms;
 begin
  if (select count(*) from public.rooms where created_by=auth.uid() and created_at>now()-interval '24 hours')>=5 then return jsonb_build_object('ok',false,'reason','rate_limited'); end if;
- for i in 1..13 loop idx:=get_byte(gen_random_bytes(1),0)%length(alphabet)+1; code:=code||substr(alphabet,idx,1); end loop;
- insert into public.rooms(code_hash,recovery_hash,creator_recovery_hash,created_by) values(encode(digest(code,'sha256'),'hex'),encode(digest(phrase,'sha256'),'hex'),encode(digest(phrase,'sha256'),'hex'),auth.uid()) returning * into r;
+ for i in 1..13 loop idx:=get_byte(extensions.gen_random_bytes(1),0)%length(alphabet)+1; code:=code||substr(alphabet,idx,1); end loop;
+ insert into public.rooms(code_hash,recovery_hash,creator_recovery_hash,created_by) values(encode(extensions.digest(code,'sha256'),'hex'),encode(extensions.digest(phrase,'sha256'),'hex'),encode(extensions.digest(phrase,'sha256'),'hex'),auth.uid()) returning * into r;
  insert into public.room_members(room_id,user_id,display_name,role) values(r.id,auth.uid(),coalesce(nullif(trim(p_display_name),''),'Me'),'creator');
  return jsonb_build_object('ok',true,'room_id',r.id,'role','creator','code',code,'recovery_phrase',phrase);
 end; $$;
 
 create or replace function public.join_room_by_code(p_code text,p_display_name text default 'Partner')
 returns jsonb language plpgsql security definer set search_path=public as $$
-declare target public.rooms; member_count integer; key text:=public.request_ip_hash(); attempt public.join_attempts; code_attempt public.join_code_attempts; normalized text:=upper(trim(coalesce(p_code,''))); code_digest text:=encode(digest(normalized,'sha256'),'hex'); partner_phrase text;
+declare target public.rooms; member_count integer; key text:=public.request_ip_hash(); attempt public.join_attempts; code_attempt public.join_code_attempts; normalized text:=upper(trim(coalesce(p_code,''))); code_digest text:=encode(extensions.digest(normalized,'sha256'),'hex'); partner_phrase text;
 begin
  select * into target from public.rooms where rooms.code_hash=code_digest and deleted_at is null and expires_at>now() for update;
  if target.id is not null and exists(select 1 from public.room_members where room_id=target.id and user_id=auth.uid()) then
@@ -167,18 +167,18 @@ begin
    return jsonb_build_object('ok',false,'reason','unavailable');
  end if;
  delete from public.join_attempts where user_id=auth.uid() and ip_hash=key;
- partner_phrase:=lower(substr(encode(gen_random_bytes(16),'hex'),1,20));
+ partner_phrase:=lower(substr(encode(extensions.gen_random_bytes(16),'hex'),1,20));
  insert into public.room_members(room_id,user_id,display_name,role) values(target.id,auth.uid(),coalesce(nullif(trim(p_display_name),''),'Partner'),'member') on conflict do nothing;
- update public.rooms set partner_recovery_hash=encode(digest(partner_phrase,'sha256'),'hex'),last_activity_at=now(),expires_at=now()+interval '30 days' where id=target.id;
+ update public.rooms set partner_recovery_hash=encode(extensions.digest(partner_phrase,'sha256'),'hex'),last_activity_at=now(),expires_at=now()+interval '30 days' where id=target.id;
  return jsonb_build_object('ok',true,'room_id',target.id,'role','member','recovery_phrase',partner_phrase);
 end; $$;
 
 drop function if exists public.recover_creator(text,text,text);
 create or replace function public.recover_member(p_code text,p_recovery_phrase text,p_display_name text default 'Me')
 returns jsonb language plpgsql security definer set search_path=public as $$
-declare target public.rooms; old_member uuid; recovered_role text; phrase_hash text:=encode(digest(lower(trim(p_recovery_phrase)),'sha256'),'hex');
+declare target public.rooms; old_member uuid; recovered_role text; phrase_hash text:=encode(extensions.digest(lower(trim(p_recovery_phrase)),'sha256'),'hex');
 begin
- select * into target from public.rooms where code_hash=encode(digest(upper(trim(p_code)),'sha256'),'hex') and (creator_recovery_hash=phrase_hash or partner_recovery_hash=phrase_hash) and expires_at>now() for update;
+ select * into target from public.rooms where code_hash=encode(extensions.digest(upper(trim(p_code)),'sha256'),'hex') and (creator_recovery_hash=phrase_hash or partner_recovery_hash=phrase_hash) and expires_at>now() for update;
  if target.id is null then return jsonb_build_object('ok',false,'reason','unavailable'); end if;
  recovered_role:=case when target.creator_recovery_hash=phrase_hash then 'creator' else 'member' end;
  select user_id into old_member from public.room_members where room_id=target.id and role=recovered_role limit 1;
